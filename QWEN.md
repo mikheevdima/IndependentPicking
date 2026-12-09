@@ -148,9 +148,10 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
   коммитом GitHub; `.gitignore` объединён с Android-шаблоном). Точка возврата перед шагом 7 есть.
 - Дизайн-решения шага 7 реализованы по предложенным дефолтам (2026-12-09, см. «Принятые решения»);
   полный offline-сценарий будет проверен в e2e (шаг 8).
-- **Проверено 2026-12-09: JDK и Android SDK на машине не найдены** (`java` нет в PATH,
-  `ANDROID_HOME` не задан, SDK нет в `%LOCALAPPDATA%\Android\Sdk`). До шага 8 нужно установить
-  JDK 17+ и Android SDK (проще всего — Android Studio). Сборка APK без них невозможна.
+- **2026-12-09: Android Studio установлена** (JBR на месте: `C:\Program Files\Android\Android Studio\jbr`),
+  но SDK не скачан — мастер первого запуска не пройден. Пользователь проходит мастер сам;
+  после этого нужен SDK Platform 37 (compileSdk проекта) и сборка `gradlew assembleDebug`.
+  Headless-установка SDK через cmdline-tools заблокирована политикой без явного разрешения.
 
 ## Что сделано / что осталось
 
@@ -167,4 +168,7 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
       79 тестов зелёные; смоук по HTTP: start → 3 подтверждения → finish (итог со временем).
 - [x] Шаг 7: офлайн-очередь (IndexedDB/idb-keyval), оптимистичный COMMIT, идемпотентность,
       кэш чтений, индикаторы сети, экран «требует внимания». 85 тестов зелёные; `cap sync android`.
-- [ ] Шаг 8: Playwright e2e (happy-path + 3 негативных), полировка под 480×800, сборка debug-APK, финальный README.
+- [~] Шаг 8: Playwright e2e — 6 сценариев зелёные (happy-path, неверный товар, неверная ячейка,
+      границы количества, двойной Enter без дубля, offline-синхронизация); полировка 480×800
+      проверена скриншотами; `docs/flows.md`, финальный README. **Сборка debug-APK ждёт Android SDK**
+      (пользователь проходит мастер Studio).

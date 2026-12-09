@@ -3,6 +3,9 @@ dist/
 *.local
 *.db
 .DS_Store
+shots/
+test-results/
+playwright-report/
 
 # Gradle files
 .gradle/

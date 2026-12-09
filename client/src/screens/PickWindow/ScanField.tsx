@@ -27,6 +27,7 @@ export function ScanField({
         key={fieldKey}
         ref={inputRef}
         className={styles.scanInput}
+        data-testid="scan-input"
         type="text"
         inputMode={mode === 'qty' ? 'numeric' : 'none'}
         defaultValue={mode === 'qty' ? String(qtyDefault ?? '') : ''}

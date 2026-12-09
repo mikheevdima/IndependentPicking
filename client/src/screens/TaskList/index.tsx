@@ -56,16 +56,23 @@ export function TaskListScreen({ ds }: { ds: DataSource }) {
   }, [reload, online]);
 
   const start = useCallback(
-    async (taskId: string) => {
+    async (task: PickTask) => {
       setStarting(true);
       setError(null);
       try {
-        await ds.startTask(taskId);
-        navigate(`/pick/${taskId}`);
+        const started = await ds.startTask(task.id);
+        if (tasks) {
+          const next = tasks.map((t) => (t.id === started.id ? started : t));
+          setTasks(next);
+          void cacheTasks(next);
+        }
+        navigate(`/pick/${task.id}`);
       } catch (e) {
         if (e instanceof DataSourceError && e.code === ERROR_CODES.E_TASK_LOCKED) {
           setError(ru.taskLocked);
           await reload();
+        } else if (e instanceof DataSourceError && e.code === ERROR_CODES.E_NETWORK) {
+          navigate(`/pick/${task.id}`);
         } else {
           setError(`${ru.startError}: ${errorMessage(e)}`);
         }
@@ -73,7 +80,7 @@ export function TaskListScreen({ ds }: { ds: DataSource }) {
         setStarting(false);
       }
     },
-    [ds, navigate, reload],
+    [ds, navigate, reload, tasks],
   );
 
   const next = tasks ? pickNextTask(tasks) : null;
@@ -96,7 +103,7 @@ export function TaskListScreen({ ds }: { ds: DataSource }) {
       <button
         className={styles.startButton}
         disabled={!next || starting}
-        onClick={() => next && void start(next.id)}
+        onClick={() => next && void start(next)}
       >
         {next ? `${ru.startPicking} · ${next.number}` : ru.startPicking}
       </button>
@@ -139,7 +146,7 @@ export function TaskListScreen({ ds }: { ds: DataSource }) {
             <button
               className={styles.taskRow}
               disabled={starting}
-              onClick={() => void start(task.id)}
+              onClick={() => void start(task)}
             >
               <span className={styles.taskNumber}>{task.number}</span>
               <span className={styles.taskMeta}>
