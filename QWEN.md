@@ -137,6 +137,12 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
   список перезагружается при появлении сети. Старт задания offline невозможен (нужен сервер/блокировка).
 - **Шаг 7:** finish на итоге заблокирован, пока по заданию есть несинхронизированные подтверждения
   (подсказка «Ожидание синхронизации: N»); события `sync` пишутся в кольцевой лог.
+- **Шаг 8:** e2e — Playwright, viewport 480×800, workers=1 (общий сервер с :memory: БД),
+  задания распределены между сценариями (task-1 happy, task-2 негативные, task-3 offline);
+  webServer сам поднимает `npm run dev`. Полировка проверена скриншотами (scripts/screenshots.mjs).
+- **Шаг 8:** `android.overridePathCheck=true` в gradle.properties — путь проекта с кириллицей
+  («Проекты»), AGP на Windows иначе отказывается собирать (обход из b.android.com/95744).
+  Сборка: JAVA_HOME → JBR Studio, ANDROID_HOME → SDK; `gradlew assembleDebug` — успешно.
 
 ## Открытые вопросы
 
@@ -148,10 +154,9 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
   коммитом GitHub; `.gitignore` объединён с Android-шаблоном). Точка возврата перед шагом 7 есть.
 - Дизайн-решения шага 7 реализованы по предложенным дефолтам (2026-12-09, см. «Принятые решения»);
   полный offline-сценарий будет проверен в e2e (шаг 8).
-- **2026-12-09: Android Studio установлена** (JBR на месте: `C:\Program Files\Android\Android Studio\jbr`),
-  но SDK не скачан — мастер первого запуска не пройден. Пользователь проходит мастер сам;
-  после этого нужен SDK Platform 37 (compileSdk проекта) и сборка `gradlew assembleDebug`.
-  Headless-установка SDK через cmdline-tools заблокирована политикой без явного разрешения.
+- **2026-12-09: SDK установлен** (пользователь прошёл мастер Studio): Platform 37, build-tools,
+  platform-tools, лицензии; debug-APK собран. Осталось непроверенным: прогон happy-path
+  на реальном устройстве/эмуляторе с обоими сканерами (критерий 12, часть про устройство).
 
 ## Что сделано / что осталось
 
@@ -168,7 +173,7 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
       79 тестов зелёные; смоук по HTTP: start → 3 подтверждения → finish (итог со временем).
 - [x] Шаг 7: офлайн-очередь (IndexedDB/idb-keyval), оптимистичный COMMIT, идемпотентность,
       кэш чтений, индикаторы сети, экран «требует внимания». 85 тестов зелёные; `cap sync android`.
-- [~] Шаг 8: Playwright e2e — 6 сценариев зелёные (happy-path, неверный товар, неверная ячейка,
+- [x] Шаг 8: Playwright e2e — 6 сценариев зелёные (happy-path, неверный товар, неверная ячейка,
       границы количества, двойной Enter без дубля, offline-синхронизация); полировка 480×800
-      проверена скриншотами; `docs/flows.md`, финальный README. **Сборка debug-APK ждёт Android SDK**
-      (пользователь проходит мастер Studio).
+      проверена скриншотами; `docs/flows.md`, финальный README; **debug-APK собран**
+      (`android/app/build/outputs/apk/debug/app-debug.apk`, 28 МБ, `gradlew assembleDebug`).
