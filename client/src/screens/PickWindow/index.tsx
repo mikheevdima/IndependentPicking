@@ -11,6 +11,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { ShortageReason } from '../../../../shared/types';
 import type { DataSource } from '../../data/DataSource';
 import { logEvent } from '../../data/log';
+import { useQueue } from '../../data/QueueContext';
 import { currentLine, initialPickState, pickReducer } from '../../domain/pickMachine';
 import { useCommit } from '../../hooks/useCommit';
 import { useFeedback } from '../../hooks/useFeedback';
@@ -39,8 +40,9 @@ export function PickWindow({ ds }: { ds: DataSource }) {
   const feedback = useFeedback();
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const { enqueue } = useQueue();
   const loadError = useTaskLoad(taskId, ds, dispatch);
-  useCommit(state, ds, dispatch, feedback);
+  useCommit(state, dispatch, feedback, enqueue);
 
   const handleScan = useCallback(
     (code: string) => {

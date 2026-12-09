@@ -63,6 +63,11 @@
   color: var(--danger);
 }
 
+.syncHint {
+  margin: 0;
+  color: var(--warning);
+}
+
 .primary {
   min-height: 64px;
   border: none;

@@ -32,15 +32,18 @@ server/            index.ts (точка входа), app.ts (Fastify + хуки 
                    httpError.ts, routes/tasks.ts, routes/confirmations.ts, seed.ts
 client/            index.html, vite.config.ts, tsconfig.json (noEmit, Bundler, react-jsx)
 client/src/data/   DataSource.ts (интерфейс + DataSourceError), HttpDataSource.ts, MockDataSource.ts,
-                   log.ts (кольцевой лог 1000 записей + выгрузка JSON)
+                   log.ts (кольцевой лог 1000 записей + выгрузка JSON),
+                   queue.ts (FIFO-очередь в IndexedDB, backoff), cache.ts (кэш чтений),
+                   QueueContext.tsx (провайдер + фоновая синхронизация)
 client/src/        App.tsx, main.tsx, styles/global.css, i18n/ru.ts,
                    domain/ (pickMachine.ts, validators.ts, types.ts re-export),
                    hooks/ (useOnline, useScanner, useFeedback, useTaskLoad, useCommit),
                    screens/TaskList/ (экран + taskList.ts),
                    screens/PickWindow/ (index, Header, ProductCard, Footer, PickDialogs, Stepper, ScanField, stepperItems.ts),
-                   screens/QtyDialog/, screens/ReasonDialog/, screens/Summary/ (index, counts.ts, duration.ts)
+                   screens/QtyDialog/, screens/ReasonDialog/, screens/Summary/ (index, counts.ts, duration.ts),
+                   screens/Attention/ (экран «требует внимания»)
 client/tests/      taskList.test.ts, validators.test.ts, pickMachine.test.ts, log.test.ts,
-                   stepperItems.test.ts, summary.test.ts
+                   stepperItems.test.ts, summary.test.ts, queue.test.ts, cache.test.ts
 android/           Capacitor-проект (сгенерирован cap add android)
 scripts/dev.mjs    поднимает сервер + Vite одной командой
 tests/             seed.test.ts, contractSuite.ts (общий набор), contract.mock.test.ts,
@@ -49,7 +52,7 @@ docs/              barcodes.md
 SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
 ```
 
-Целевая структура — SPEC §11; из недостающего: `data/queue.ts` (шаг 7), `docs/flows.md`, e2e (шаг 8).
+Целевая структура — SPEC §11; из недостающего: `docs/flows.md`, e2e (шаг 8).
 
 ## Принятые решения
 
@@ -121,6 +124,19 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
   вход в done-задание запрещён (сервер E_TASK_LOCKED + клиентский экран «Задание уже завершено»).
 - **Шаг 6:** `per_line` — валидной считается любая непустая конечная ячейка (принятое допущение,
   сервер и клиент согласованы); `per_task` — строгое равенство `task.destCell`, скан один раз при старте.
+- **Шаг 7:** оптимистичный COMMIT: `useCommit` применяет подтверждение локально через
+  `shared/picking.applyConfirmation`, UI сразу идёт дальше, подтверждение ставится в очередь;
+  серверные ошибки всплывают в очереди/экране «требует внимания», а не в окне отбора.
+- **Шаг 7:** очередь FIFO в IndexedDB (`idb-keyval`, ключ `picking.queue`), переживает перезапуск;
+  backoff 1/3/10/30 с, 5 попыток → статус `attention`; офлайн (navigator.onLine=false) попытки
+  не тратятся — отправка ждёт сети; тик синхронизации 500 мс, одна отправка за раз.
+- **Шаг 7:** экран «требует внимания» (`/attention`): повтор (сброс попыток) и удаление
+  (через confirm — факт отбора теряется); жёлтый бейдж «не синхронизировано: N» в списке.
+- **Шаг 7:** кэш чтений (`picking.cache.tasks`, `picking.cache.task.<id>`): список и активное
+  задание offline открываются из кэша (только `in_progress`); успешные чтения и синк обновляют кэш;
+  список перезагружается при появлении сети. Старт задания offline невозможен (нужен сервер/блокировка).
+- **Шаг 7:** finish на итоге заблокирован, пока по заданию есть несинхронизированные подтверждения
+  (подсказка «Ожидание синхронизации: N»); события `sync` пишутся в кольцевой лог.
 
 ## Открытые вопросы
 
@@ -130,9 +146,8 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
 - **2026-12-09: git инициализирован, шаги 1–6 закоммичены и запушены** в
   https://github.com/mikheevdima/IndependentPicking (ветка `main`, история объединена со стартовым
   коммитом GitHub; `.gitignore` объединён с Android-шаблоном). Точка возврата перед шагом 7 есть.
-- Дизайн-решения шага 7 ждут подтверждения (можно идти по предложенным дефолтам): оптимистичный COMMIT
-  (UI идёт дальше без ожидания сервера), действия на экране «требует внимания» (повтор/удаление —
-  удаление теряет факт отбора), политика кэша чтений, продолжение очереди после перезапуска приложения.
+- Дизайн-решения шага 7 реализованы по предложенным дефолтам (2026-12-09, см. «Принятые решения»);
+  полный offline-сценарий будет проверен в e2e (шаг 8).
 - **Проверено 2026-12-09: JDK и Android SDK на машине не найдены** (`java` нет в PATH,
   `ANDROID_HOME` не задан, SDK нет в `%LOCALAPPDATA%\Android\Sdk`). До шага 8 нужно установить
   JDK 17+ и Android SDK (проще всего — Android Studio). Сборка APK без них невозможна.
@@ -150,5 +165,6 @@ SPEC.md  QWEN.md  README.md  package.json  tsconfig.json  capacitor.config.ts
       75 тестов зелёные; `cap sync android` выполнен; смоук dev-режима пройден.
 - [x] Шаг 6: конечная ячейка (`per_line`/`per_task`), `COMMIT`, переходы между строками, итог, завершение.
       79 тестов зелёные; смоук по HTTP: start → 3 подтверждения → finish (итог со временем).
-- [ ] Шаг 7: офлайн-очередь, идемпотентность, индикаторы сети.
+- [x] Шаг 7: офлайн-очередь (IndexedDB/idb-keyval), оптимистичный COMMIT, идемпотентность,
+      кэш чтений, индикаторы сети, экран «требует внимания». 85 тестов зелёные; `cap sync android`.
 - [ ] Шаг 8: Playwright e2e (happy-path + 3 негативных), полировка под 480×800, сборка debug-APK, финальный README.

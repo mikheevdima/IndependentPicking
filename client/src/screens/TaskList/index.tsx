@@ -2,8 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ERROR_CODES } from '../../../../shared/errorCodes';
 import type { PickTask, PickTaskStatus } from '../../../../shared/types';
+import { cacheTasks, readCachedTasks } from '../../data/cache';
 import { DataSourceError, type DataSource } from '../../data/DataSource';
 import { exportLog } from '../../data/log';
+import { useQueue } from '../../data/QueueContext';
 import { useOnline } from '../../hooks/useOnline';
 import { ru } from '../../i18n/ru';
 import { filterTasks, pickNextTask, sortTasks } from './taskList';
@@ -27,20 +29,31 @@ export function TaskListScreen({ ds }: { ds: DataSource }) {
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [fromCache, setFromCache] = useState(false);
+  const { pendingCount, attentionCount } = useQueue();
 
   const reload = useCallback(async () => {
     try {
       const list = await ds.listTasks(['new', 'in_progress']);
       setTasks(sortTasks(list));
+      setFromCache(false);
       setError(null);
+      void cacheTasks(list);
     } catch (e) {
-      setError(`${ru.loadError}: ${errorMessage(e)}`);
+      const cached = await readCachedTasks();
+      if (cached) {
+        setTasks(sortTasks(cached));
+        setFromCache(true);
+        setError(null);
+      } else {
+        setError(`${ru.loadError}: ${errorMessage(e)}`);
+      }
     }
   }, [ds]);
 
   useEffect(() => {
     void reload();
-  }, [reload]);
+  }, [reload, online]);
 
   const start = useCallback(
     async (taskId: string) => {
@@ -95,6 +108,16 @@ export function TaskListScreen({ ds }: { ds: DataSource }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+
+      <div className={styles.badges}>
+        {pendingCount > 0 && <span className={styles.syncBadge}>{ru.notSynced(pendingCount)}</span>}
+        {attentionCount > 0 && (
+          <button className={styles.attentionBadge} onClick={() => navigate('/attention')}>
+            {ru.attentionBadge(attentionCount)}
+          </button>
+        )}
+        {fromCache && <span className={styles.cacheHint}>{ru.fromCache}</span>}
+      </div>
 
       {error && (
         <div className={styles.errorBanner} role="alert">

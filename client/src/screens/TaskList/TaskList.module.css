@@ -35,6 +35,40 @@
   white-space: nowrap;
 }
 
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.badges:empty {
+  display: none;
+}
+
+.syncBadge {
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgba(255, 193, 7, 0.2);
+  color: var(--warning);
+  font-size: 16px;
+}
+
+.attentionBadge {
+  min-height: 56px;
+  padding: 6px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 16px;
+  background: rgba(239, 83, 80, 0.15);
+  color: var(--danger);
+  font-size: 16px;
+}
+
+.cacheHint {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+
 .online,
 .offline {
   padding: 6px 14px;

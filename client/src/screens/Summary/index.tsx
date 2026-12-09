@@ -3,6 +3,7 @@ import { ERROR_CODES } from '../../../../shared/errorCodes';
 import type { PickTask } from '../../../../shared/types';
 import { DataSourceError, type DataSource, type TaskSummary } from '../../data/DataSource';
 import { logEvent } from '../../data/log';
+import { useQueue } from '../../data/QueueContext';
 import { ru } from '../../i18n/ru';
 import { summaryCounts } from './counts';
 import { durationMs, formatDuration } from './duration';
@@ -18,6 +19,8 @@ export function Summary({ task, ds, onExit }: SummaryProps) {
   const [summary, setSummary] = useState<TaskSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const { taskPendingCount } = useQueue();
+  const pendingSync = taskPendingCount(task.id);
   const counts = summaryCounts(summary?.task ?? task);
 
   const finish = useCallback(async () => {
@@ -85,7 +88,12 @@ export function Summary({ task, ds, onExit }: SummaryProps) {
         </button>
       ) : (
         <>
-          <button className={styles.primary} disabled={finishing} onClick={() => void finish()}>
+          {pendingSync > 0 && <p className={styles.syncHint}>{ru.waitingSync(pendingSync)}</p>}
+          <button
+            className={styles.primary}
+            disabled={finishing || pendingSync > 0}
+            onClick={() => void finish()}
+          >
             {finishing ? ru.finishing : ru.finishTask}
           </button>
           <button className={styles.secondary} onClick={onExit}>

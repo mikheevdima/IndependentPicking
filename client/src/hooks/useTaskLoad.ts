@@ -1,6 +1,7 @@
 import { useEffect, useState, type Dispatch } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ERROR_CODES } from '../../../shared/errorCodes';
+import { cacheTask, readCachedTask } from '../data/cache';
 import { DataSourceError, type DataSource } from '../data/DataSource';
 import type { PickAction } from '../domain/pickMachine';
 import { ru } from '../i18n/ru';
@@ -25,11 +26,17 @@ export function useTaskLoad(
           setLoadError(ru.taskAlreadyDone);
           return;
         }
+        void cacheTask(task);
         dispatch({ type: 'TASK_LOADED', task });
       } catch (e) {
         if (cancelled) return;
         if (e instanceof DataSourceError && e.code === ERROR_CODES.E_TASK_LOCKED) {
           navigate('/', { replace: true });
+          return;
+        }
+        const cached = await readCachedTask(taskId);
+        if (cached && cached.status === 'in_progress') {
+          dispatch({ type: 'TASK_LOADED', task: cached });
           return;
         }
         setLoadError(e instanceof Error ? e.message : String(e));
